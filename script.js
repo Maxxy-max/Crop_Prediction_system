@@ -1,15 +1,15 @@
 // ====== 1. SET YOUR BACKEND URL HERE ======
-// Local testing:  "http://127.0.0.1:8000"
+// Local testing:   "http://127.0.0.1:8000"
 // After deploying: "https://your-api.onrender.com"  (no trailing slash)
 const API_URL = "https://crop-prediction-system-mx8m.onrender.com";
 
-// ====== 2. FIELD DEFINITIONS (names must match your FastAPI `Features` model) ======
+// ====== 2. FIELDS (keys must match your FastAPI `Features` model) ======
 const SOIL_TYPE = [[1, "Sandy"], [2, "Loamy"], [3, "Clay"]];
 const STAGE = [[1, "Seedling"], [2, "Vegetative"], [3, "Flowering"]];
 const WATER = [[1, "River"], [2, "Groundwater"], [3, "Recycled"]];
 
 const GROUPS = [
-  { title: "Soil", note: "What a soil test would tell you.", fields: [
+  { title: "Soil", short: "Soil", note: "What a soil test would tell you.", fields: [
     { key: "N", label: "Nitrogen", unit: "ppm", type: "int", ex: 90 },
     { key: "P", label: "Phosphorus", unit: "ppm", type: "int", ex: 42 },
     { key: "K", label: "Potassium", unit: "ppm", type: "int", ex: 43 },
@@ -41,129 +41,123 @@ const GROUPS = [
   ]},
 ];
 const ALL_FIELDS = GROUPS.flatMap(g => g.fields);
-
-// ====== 3. BUILD THE FORM ======
 const $ = id => document.getElementById(id);
+const LAST = GROUPS.length - 1;
+let step = 0;
 
-function buildForm() {
-  $("groups").innerHTML = GROUPS.map(g => `
-    <fieldset>
-      <legend>${g.title}</legend>
-      <p class="group-note">${g.note}</p>
-      <div class="grid">${g.fields.map(fieldHTML).join("")}</div>
-    </fieldset>`).join("");
-}
-
+// ====== 3. BUILD FORM ======
 function fieldHTML(f) {
-  let control;
-  if (f.type === "select") {
-    control = `<select id="${f.key}" name="${f.key}" required>
-      <option value="">Choose…</option>
-      ${f.options.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}
-    </select>`;
-  } else {
-    control = `<input id="${f.key}" name="${f.key}" type="number" inputmode="decimal"
-      step="${f.type === "int" ? 1 : "any"}" class="${f.unit ? "has-unit" : ""}" required>
-      ${f.unit ? `<span class="unit">${f.unit}</span>` : ""}`;
-  }
-  return `<div class="field" data-key="${f.key}">
-    <label for="${f.key}">${f.label}</label>
+  const control = f.type === "select"
+    ? `<select id="${f.key}" required><option value="">Choose…</option>
+        ${f.options.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`
+    : `<input id="${f.key}" type="number" inputmode="decimal" step="${f.type === "int" ? 1 : "any"}"
+        class="${f.unit ? "has-unit" : ""}" required>${f.unit ? `<span class="unit">${f.unit}</span>` : ""}`;
+  return `<div class="field"><label for="${f.key}">${f.label}</label>
     <div class="control">${control}</div>
-    <span class="msg">${f.type === "int" ? "Enter a whole number." : "Enter a value."}</span>
-  </div>`;
+    <span class="msg">${f.type === "int" ? "Enter a whole number." : f.type === "select" ? "Choose an option." : "Enter a value."}</span></div>`;
 }
 
-// ====== 4. READ + VALIDATE ======
-function readValues() {
+$("groups").innerHTML = GROUPS.map(g => `
+  <section class="step" hidden><p class="note">${g.note}</p>
+  <div class="grid">${g.fields.map(fieldHTML).join("")}</div></section>`).join("");
+$("progress").innerHTML = GROUPS.map(() => "<span></span>").join("");
+
+function go(n) {
+  step = n;
+  document.querySelectorAll(".step").forEach((el, i) => (el.hidden = i !== n));
+  document.querySelectorAll(".progress span").forEach((el, i) => el.classList.toggle("on", i <= n));
+  $("count").textContent = `Step ${n + 1} of ${GROUPS.length}`;
+  $("stepTitle").textContent = GROUPS[n].title;
+  $("back").hidden = n === 0;
+  $("next").hidden = n === LAST;
+  $("submit").hidden = n !== LAST;
+}
+
+// ====== 4. VALIDATE ======
+function read(fields) {
   const values = {};
   let ok = true;
-  for (const f of ALL_FIELDS) {
-    const el = $(f.key);
-    const raw = el.value.trim();
-    const num = Number(raw);
+  for (const f of fields) {
+    const el = $(f.key), raw = el.value.trim(), num = Number(raw);
     let valid = raw !== "" && Number.isFinite(num);
-    if (valid && (f.type === "int" || f.type === "select")) valid = Number.isInteger(num);
+    if (valid && f.type !== "float") valid = Number.isInteger(num);
     el.closest(".field").classList.toggle("invalid", !valid);
     if (!valid) ok = false;
     values[f.key] = num;
   }
   return ok ? values : null;
 }
+const focusInvalid = () =>
+  document.querySelector(".field.invalid")?.scrollIntoView({ behavior: "smooth", block: "center" });
 
-// ====== 5. CALL THE API ======
+// ====== 5. API ======
 async function predict(values) {
   const res = await fetch(`${API_URL}/predict`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(values),
   });
-  if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(`The server replied with ${res.status}. ${detail.slice(0, 200)}`);
-  }
+  if (!res.ok) throw new Error(`The server replied with ${res.status}. ${(await res.text()).slice(0, 200)}`);
   return res.json();
 }
 
-// ====== 6. SHOW RESULTS ======
+// ====== 6. RESULT ======
 const pct = p => (p * 100).toFixed(1) + "%";
+const show = id => ["empty", "output", "error"].forEach(x => ($(x).hidden = x !== id));
 
 function showResult(data) {
   const probs = data.Probability || [];
-  const classes = data.Classes || null;       // optional: see backend note
+  const classes = data.Classes;                  // optional, see backend note
   const crop = String(data.Crop_Prediction_type);
-  const top = probs.length ? Math.max(...probs) : null;
+  const top = probs.length ? Math.max(...probs) : 0;
 
   $("crop").textContent = crop;
-  $("confidence").textContent = top !== null ? `Model confidence: ${pct(top)}` : "";
+  $("ring").style.setProperty("--p", top * 100);
+  $("ringText").textContent = Math.round(top * 100) + "%";
 
-  let rows = [];
+  let rows = [{ name: crop, p: top }];
   if (classes && classes.length === probs.length) {
-    rows = classes.map((c, i) => ({ name: c, p: probs[i] }))
-                  .sort((a, b) => b.p - a.p).slice(0, 5);
-  } else if (top !== null) {
-    rows = [{ name: crop, p: top }];
+    rows = classes.map((c, i) => ({ name: c, p: probs[i] })).sort((a, b) => b.p - a.p).slice(0, 5);
   }
-  $("bars").innerHTML = rows.map((r, i) => `
-    <div class="bar-row ${i ? "rest" : ""}">
-      <div class="row-top"><span>${r.name}</span><span>${pct(r.p)}</span></div>
-      <div class="track"><div class="fill" data-w="${r.p * 100}"></div></div>
-    </div>`).join("");
+  $("bars").hidden = !probs.length;
+  $("bars").innerHTML = rows.map(r => `<div class="bar-row">
+    <div class="row-top"><span>${r.name}</span><span>${pct(r.p)}</span></div>
+    <div class="track"><div class="fill" data-w="${r.p * 100}"></div></div></div>`).join("");
 
-  swap("output");
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    document.querySelectorAll(".fill").forEach(el => (el.style.width = el.dataset.w + "%"));
-  }));
-  if (window.matchMedia("(max-width: 900px)").matches) $("result").scrollIntoView({ behavior: "smooth" });
+  show("output");
+  $("packet").classList.add("grown");
+  requestAnimationFrame(() => requestAnimationFrame(() =>
+    document.querySelectorAll(".fill").forEach(el => (el.style.width = el.dataset.w + "%"))));
+  if (matchMedia("(max-width: 900px)").matches) $("packet").scrollIntoView({ behavior: "smooth" });
 }
 
 function showError(msg) {
   $("error").innerHTML = `<h2>Couldn't get a prediction</h2><p>${msg}</p>`;
-  swap("error");
-}
-
-function swap(id) {
-  ["empty", "output", "error"].forEach(x => ($(x).hidden = x !== id));
+  $("packet").classList.remove("grown");
+  show("error");
 }
 
 // ====== 7. EVENTS ======
+$("next").addEventListener("click", () => {
+  if (read(GROUPS[step].fields)) go(step + 1); else focusInvalid();
+});
+$("back").addEventListener("click", () => go(step - 1));
+
 $("form").addEventListener("submit", async e => {
   e.preventDefault();
-  const values = readValues();
-  if (!values) {
-    showError("Some fields are empty or invalid. Fix the highlighted fields and try again.");
-    document.querySelector(".field.invalid")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    return;
+  if (step < LAST) return $("next").click();     // Enter key on earlier steps
+  for (let i = 0; i < GROUPS.length; i++) {
+    if (!read(GROUPS[i].fields)) { go(i); return focusInvalid(); }
   }
+  const values = read(ALL_FIELDS);
   const btn = $("submit");
   btn.disabled = true;
   btn.textContent = "Predicting…";
-  // Free hosting often sleeps; tell the user why it is slow.
   const slow = setTimeout(() => (btn.textContent = "Waking up the server…"), 4000);
   try {
     showResult(await predict(values));
   } catch (err) {
-    const network = err instanceof TypeError;
-    showError(network
+    showError(err instanceof TypeError
       ? "Can't reach the prediction server. Check that it is running and that API_URL in script.js is correct."
       : err.message);
   } finally {
@@ -174,13 +168,8 @@ $("form").addEventListener("submit", async e => {
 });
 
 $("example").addEventListener("click", () => {
-  ALL_FIELDS.forEach(f => { $(f.key).value = f.ex; });
+  ALL_FIELDS.forEach(f => ($(f.key).value = f.ex));
   document.querySelectorAll(".field.invalid").forEach(el => el.classList.remove("invalid"));
 });
 
-$("reset").addEventListener("click", () => {
-  document.querySelectorAll(".field.invalid").forEach(el => el.classList.remove("invalid"));
-  swap("empty");
-});
-
-buildForm();
+go(0);
