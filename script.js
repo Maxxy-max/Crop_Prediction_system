@@ -1,7 +1,7 @@
 // ====== 1. SET YOUR BACKEND URL HERE ======
 // Local testing:  "http://127.0.0.1:8000"
 // After deploying: "https://your-api.onrender.com"  (no trailing slash)
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://crop-prediction-system-mx8m.onrender.com";
 
 // ====== 2. FIELD DEFINITIONS (names must match your FastAPI `Features` model) ======
 const SOIL_TYPE = [[1, "Sandy"], [2, "Loamy"], [3, "Clay"]];
