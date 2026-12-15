@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crop Predictor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>What should grow in this soil?</h1>
+    <p>Enter your field readings. The model compares them with patterns it learned from real crop data and suggests the best match.</p>
+  </header>
+
+  <main class="layout">
+    <form id="form" novalidate>
+      <div id="groups"></div>
+      <div class="actions">
+        <button type="submit" id="submit" class="btn primary">Predict crop</button>
+        <button type="button" id="example" class="btn">Fill example values</button>
+        <button type="reset" id="reset" class="btn ghost">Clear</button>
+      </div>
+    </form>
+
+    <aside class="result" id="result" aria-live="polite">
+      <div id="empty">
+        <h2>Your result appears here</h2>
+        <p>Fill in all 22 fields, then select <b>Predict crop</b>. Not sure what to enter? Use the example values to try it out.</p>
+      </div>
+      <div id="output" hidden>
+        <p class="label">Best match</p>
+        <h2 id="crop" class="crop"></h2>
+        <p id="confidence" class="confidence"></p>
+        <div id="bars" class="bars"></div>
+      </div>
+      <div id="error" class="error" hidden></div>
+    </aside>
+  </main>
+
+  <footer>Predictions are a guide, not a guarantee. Check local conditions and advice before planting.</footer>
+  <script src="script.js"></script>
+</body>
+</html>
