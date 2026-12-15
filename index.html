@@ -3,44 +3,69 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Crop Predictor</title>
+  <title>Ask the Soil | Crop Predictor</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <h1>What should grow in this soil?</h1>
-    <p>Enter your field readings. The model compares them with patterns it learned from real crop data and suggests the best match.</p>
+  <header class="hero">
+    <div class="wrap">
+      <h1>Ask the soil what it can grow.</h1>
+      <p>Enter the readings from your field. The model suggests the crop that fits best and shows its closest alternatives.</p>
+    </div>
+    <div class="strata" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   </header>
 
-  <main class="layout">
-    <form id="form" novalidate>
+  <main class="wrap layout">
+    <form id="form" class="card" novalidate>
+      <div class="card-head">
+        <div>
+          <p class="count" id="count"></p>
+          <h2 id="stepTitle"></h2>
+        </div>
+        <button type="button" id="example" class="link">Fill example values</button>
+      </div>
+      <div class="progress" id="progress" aria-hidden="true"></div>
       <div id="groups"></div>
-      <div class="actions">
-        <button type="submit" id="submit" class="btn primary">Predict crop</button>
-        <button type="button" id="example" class="btn">Fill example values</button>
-        <button type="reset" id="reset" class="btn ghost">Clear</button>
+      <div class="nav">
+        <button type="button" id="back" class="btn ghost">Back</button>
+        <button type="button" id="next" class="btn primary">Next</button>
+        <button type="submit" id="submit" class="btn primary" hidden>Predict crop</button>
       </div>
     </form>
 
-    <aside class="result" id="result" aria-live="polite">
-      <div id="empty">
-        <h2>Your result appears here</h2>
-        <p>Fill in all 22 fields, then select <b>Predict crop</b>. Not sure what to enter? Use the example values to try it out.</p>
+    <aside class="packet" id="packet" aria-live="polite">
+      <svg class="scene" viewBox="0 0 160 120" aria-hidden="true">
+        <path d="M0 98 Q40 84 80 92 T160 90 V120 H0Z" fill="#5a3b2a"/>
+        <ellipse class="seed" cx="80" cy="95" rx="6" ry="4" fill="#c9923a"/>
+        <g class="plant">
+          <path d="M80 94 C80 72 78 56 80 34" stroke="#2f7d4f" stroke-width="5" stroke-linecap="round" fill="none"/>
+          <path d="M80 60 C62 60 50 50 48 36 C64 36 78 44 80 60Z" fill="#9bd05a"/>
+          <path d="M80 46 C98 46 112 36 114 20 C98 20 82 28 80 46Z" fill="#2f7d4f"/>
+        </g>
+      </svg>
+      <div class="packet-body">
+        <div id="empty">
+          <h2>Your result grows here</h2>
+          <p>Work through the four steps and select <b>Predict crop</b>. Want a quick look first? Use the example values.</p>
+        </div>
+        <div id="output" hidden>
+          <p class="label">Best match</p>
+          <h2 id="crop" class="crop"></h2>
+          <div class="conf">
+            <div class="ring" id="ring"><span id="ringText"></span></div>
+            <p>Model confidence in this crop.</p>
+          </div>
+          <div id="bars" class="bars"></div>
+        </div>
+        <div id="error" class="error" hidden></div>
       </div>
-      <div id="output" hidden>
-        <p class="label">Best match</p>
-        <h2 id="crop" class="crop"></h2>
-        <p id="confidence" class="confidence"></p>
-        <div id="bars" class="bars"></div>
-      </div>
-      <div id="error" class="error" hidden></div>
     </aside>
   </main>
 
-  <footer>Predictions are a guide, not a guarantee. Check local conditions and advice before planting.</footer>
+  <footer class="wrap">Predictions are a guide, not a guarantee. Check local conditions and advice before planting.</footer>
   <script src="script.js"></script>
 </body>
 </html>
